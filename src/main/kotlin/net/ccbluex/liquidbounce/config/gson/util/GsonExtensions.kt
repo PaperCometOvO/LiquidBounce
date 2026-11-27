@@ -160,6 +160,9 @@ inline fun <T> Iterable<T>.mapToJsonArray(transform: (T) -> JsonElement?): JsonA
 
 fun Iterable<String>.toJsonArray(): JsonArray = mapToJsonArray(::JsonPrimitive)
 
+@JvmName("toJsonArrayOfElements")
+fun Iterable<JsonElement?>.toJsonArray(): JsonArray = mapToJsonArray { it }
+
 /**
  * Unlike [JsonObject.get] followed by `asString` and friends, these return `null` for an absent key
  * instead of throwing.
@@ -169,6 +172,8 @@ fun JsonObject.string(key: String): String? = if (has(key)) get(key).asString el
 fun JsonObject.int(key: String): Int? = if (has(key)) get(key).asInt else null
 
 fun JsonObject.long(key: String): Long? = if (has(key)) get(key).asLong else null
+
+fun JsonObject.float(key: String): Float? = if (has(key)) get(key).asFloat else null
 
 fun JsonObject.double(key: String): Double? = if (has(key)) get(key).asDouble else null
 
