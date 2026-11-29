@@ -66,6 +66,7 @@ object ModuleBacktrack : ClientModule("Backtrack", ModuleCategories.COMBAT) {
     private val nextBacktrackDelay by intRange("NextBacktrackDelay", 0..10, 0..2000, "ms")
     private val trackingBuffer by int("TrackingBuffer", 500, 0..2000, "ms")
     private val chance = percentageChance("Chance", 50f)
+    private val requires by multiEnumChoice<KillAuraRequirements>("Requires")
     private var chancePassed = chance.asBoolean
 
     private object PauseOnHurtTime : ToggleableValueGroup(this, "PauseOnHurtTime", false) {
