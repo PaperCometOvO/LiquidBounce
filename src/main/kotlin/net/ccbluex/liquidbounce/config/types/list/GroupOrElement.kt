@@ -16,6 +16,21 @@
  * You should have received a copy of the GNU General Public License
  * along with LiquidBounce. If not, see <https://www.gnu.org/licenses/>.
  */
-package net.ccbluex.liquidbounce.utils.navigation.terrain
 
-typealias Terrain = net.ccbluex.agent.pathfinder.terrain.Terrain
+package net.ccbluex.liquidbounce.config.types.list
+
+import com.google.common.base.CaseFormat
+import net.minecraft.world.item.Item
+
+interface ElementGroup : Tagged {
+    val icon: Item
+
+    val key: String
+        get() = "#" + CaseFormat.UPPER_CAMEL.to(CaseFormat.LOWER_UNDERSCORE, tag)
+}
+
+sealed interface GroupOrElement<out G : ElementGroup, out E> {
+    data class Group<G : ElementGroup>(val group: G) : GroupOrElement<G, Nothing>
+
+    data class Element<E>(val element: E) : GroupOrElement<Nothing, E>
+}

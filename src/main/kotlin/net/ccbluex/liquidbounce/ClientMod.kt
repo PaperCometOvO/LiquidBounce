@@ -16,7 +16,19 @@
  * You should have received a copy of the GNU General Public License
  * along with LiquidBounce. If not, see <https://www.gnu.org/licenses/>.
  */
-package net.ccbluex.liquidbounce.features.module.modules.render.esp.modes
+package net.ccbluex.liquidbounce
 
-@Suppress("unused")
-object EspOutlineMode : EspMode("Outline", requiresTrueSight = true)
+import net.ccbluex.liquidbounce.event.EventManager
+import net.ccbluex.liquidbounce.event.events.ClientShutdownEvent
+import net.ccbluex.modloader.api.LoadedMod
+import net.ccbluex.modloader.api.RuntimeMod
+
+class ClientMod : RuntimeMod {
+
+    override fun load(mod: LoadedMod) = LiquidBounce.init()
+
+    override fun unload() {
+        EventManager.callEvent(ClientShutdownEvent)
+    }
+
+}

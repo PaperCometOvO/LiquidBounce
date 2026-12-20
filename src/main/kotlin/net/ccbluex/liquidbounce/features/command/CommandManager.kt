@@ -56,10 +56,12 @@ import net.ccbluex.liquidbounce.features.command.commands.client.liquidchat.Comm
 import net.ccbluex.liquidbounce.features.command.commands.client.marketplace.CommandMarketplace
 import net.ccbluex.liquidbounce.features.command.commands.deeplearn.CommandModels
 import net.ccbluex.liquidbounce.features.command.commands.ingame.CommandCenter
+import net.ccbluex.liquidbounce.features.command.commands.ingame.CommandCome
 import net.ccbluex.liquidbounce.features.command.commands.ingame.CommandCoordinates
 import net.ccbluex.liquidbounce.features.command.commands.ingame.CommandFollow
 import net.ccbluex.liquidbounce.features.command.commands.ingame.CommandGoto
 import net.ccbluex.liquidbounce.features.command.commands.ingame.CommandMapImage
+import net.ccbluex.liquidbounce.features.command.commands.ingame.CommandPeek
 import net.ccbluex.liquidbounce.features.command.commands.ingame.CommandPing
 import net.ccbluex.liquidbounce.features.command.commands.ingame.CommandRemoteView
 import net.ccbluex.liquidbounce.features.command.commands.ingame.CommandSay
@@ -162,12 +164,14 @@ object CommandManager : EventListener {
         register(CommandBinds)
         register(CommandAutoDisable)
         register(CommandInvsee)
+        register(CommandPeek)
         register(CommandXRay)
         register(CommandValue)
         register(CommandBind)
         register(CommandAutoAccount)
         register(CommandCenter)
         register(CommandGoto)
+        register(CommandCome)
         register(CommandFollow)
         register(CommandHelp)
         register(CommandRemoteView)
@@ -347,7 +351,7 @@ object CommandManager : EventListener {
             throw mapParseFailure(
                 parse,
                 tokens.first(),
-                usage = buildUsage(parse.context.build(lowered)),
+                usage = getDispatcher().buildUsage(parse.context.build(lowered)),
                 unknownHints = unknownCommandHints(tokens.first()),
             )
         }
@@ -361,7 +365,7 @@ object CommandManager : EventListener {
             // there is no matching subcommand to delegate to.
             throw CommandException(
                 translation("liquidbounce.commandManager.invalidUsage", tokens.first()),
-                usageInfo = buildUsage(context)
+                usageInfo = getDispatcher().buildUsage(context)
             )
         }
 
@@ -402,19 +406,6 @@ object CommandManager : EventListener {
                 )
             }
         }
-    }
-
-    /**
-     * Builds the usage lines for a command context, based on the Brigadier tree
-     * ([CommandDispatcher.getSmartUsage]).
-     */
-    private fun buildUsage(context: CommandContext<ClientCommandSource>): List<Component> {
-        val lastNode = context.nodes.lastOrNull()?.node ?: return emptyList()
-        val commandPath = context.nodes.joinToString(" ") { it.node.name }
-
-        return getDispatcher().getSmartUsage(lastNode, ClientCommandSource)
-            .values
-            .map { usage -> "$commandPath $usage".asPlainText() }
     }
 
     /**
@@ -662,4 +653,28 @@ internal fun mapParseFailure(
                 usageInfo = usage,
             )
     }
+}
+
+/**
+ * Builds the usage lines for a command context, based on the Brigadier tree
+ * ([CommandDispatcher.getSmartUsage]).
+ *
+ * An alias is a redirecting literal without children of its own: whatever follows it is
+ * parsed into a child context rooted at the redirect target ([CommandDispatcher.parse]).
+ * Both levels therefore have to be walked, and usage for a node that only redirects has to
+ * come from the node it redirects to, or an alias reports no usage at all.
+ */
+internal fun CommandDispatcher<ClientCommandSource>.buildUsage(
+    context: CommandContext<ClientCommandSource>,
+): List<Component> {
+    val parsedNodes = generateSequence(context) { it.child }
+        .flatMap { it.nodes.asSequence() }
+        .map { it.node }
+        .toList()
+    val lastNode = parsedNodes.lastOrNull() ?: return emptyList()
+    val commandPath = parsedNodes.joinToString(" ") { it.name }
+
+    return getSmartUsage(lastNode.redirect ?: lastNode, ClientCommandSource)
+        .values
+        .map { usage -> "$commandPath $usage".asPlainText() }
 }
