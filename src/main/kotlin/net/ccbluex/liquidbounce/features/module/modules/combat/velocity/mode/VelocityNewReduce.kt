@@ -484,9 +484,10 @@ object VelocityNewReduce : VelocityMode("NewReduce") {
         val rotation = Rotation.lookingAt(point = targetEntity.boundingBox.center, from = player.eyePosition)
         RotationManager.setRotationTarget(
             RotationTarget(
-                rotation = rotation,
+                yaw = rotation.yaw,
+                pitch = rotation.pitch,
                 entity = targetEntity,
-                processors = listOf(AutoRotate.angleSmooth.activeMode),
+                aim = AutoRotate.angleSmooth.activeMode,
                 ticksUntilReset = AutoRotate.rotationTime,
                 resetThreshold = 2f,
                 considerInventory = false,
