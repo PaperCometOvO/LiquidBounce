@@ -24,11 +24,13 @@ import net.ccbluex.liquidbounce.config.types.group.ToggleableValueGroup
 import net.ccbluex.liquidbounce.config.types.group.ValueGroup
 import net.ccbluex.liquidbounce.event.events.BlinkPacketEvent
 import net.ccbluex.liquidbounce.event.events.GameTickEvent
+import net.ccbluex.liquidbounce.event.events.MovementInputEvent
 import net.ccbluex.liquidbounce.event.events.PacketEvent
 import net.ccbluex.liquidbounce.event.events.TickPacketProcessEvent
 import net.ccbluex.liquidbounce.event.events.TransferOrigin
 import net.ccbluex.liquidbounce.event.handler
 import net.ccbluex.liquidbounce.event.sequenceHandler
+import net.ccbluex.liquidbounce.event.waitTicks
 import net.ccbluex.liquidbounce.features.blink.BlinkManager
 import net.ccbluex.liquidbounce.features.blink.BlinkManager.Action
 import net.ccbluex.liquidbounce.features.blink.TrackedEntityPosition
@@ -56,6 +58,7 @@ import net.ccbluex.liquidbounce.utils.entity.squaredBoxedDistanceTo
 import net.ccbluex.liquidbounce.utils.kotlin.Priority
 import net.ccbluex.liquidbounce.utils.math.multiply
 import net.ccbluex.liquidbounce.utils.math.sq
+import net.ccbluex.liquidbounce.utils.network.LocalPlayerFallDamageTracker
 import net.ccbluex.liquidbounce.utils.network.isLocalPlayerDamage
 import net.ccbluex.liquidbounce.utils.network.isLocalPlayerVelocity
 import net.ccbluex.liquidbounce.utils.raytracing.findEntityInCrosshair
@@ -140,6 +143,8 @@ object VelocityNewReduce : VelocityMode("NewReduce") {
         tree(Debug)
     }
 
+    private val jumpReset by boolean("JumpReset", false)
+
     @Suppress("unused")
     private val espMode = modes("BlinkEsp", 2) {
         arrayOf(
@@ -159,6 +164,7 @@ object VelocityNewReduce : VelocityMode("NewReduce") {
     private var receiveDamage = false
     private var shouldLag = false
     private var lagTicks = 0
+    private var shouldJump = false
     private var releaseReason: ReleaseReason? = null
     private var wasInAir = false
 
@@ -172,7 +178,7 @@ object VelocityNewReduce : VelocityMode("NewReduce") {
         get() = !player.onGround() && !player.isInLiquid
 
     @Suppress("unused")
-    private val packetEventHandler = handler<PacketEvent> { event ->
+    private val packetEventHandler = sequenceHandler<PacketEvent> { event ->
         val packet = event.packet
         if (packet.isLocalPlayerDamage()) {
             receiveDamage = true
@@ -219,6 +225,10 @@ object VelocityNewReduce : VelocityMode("NewReduce") {
             }
 
             if (target != null && !shouldLag) {
+                shouldJump = true
+                waitTicks(2)
+                shouldJump = false
+
                 setAttackCount()
                 Debug.notify(
                     translation(
@@ -238,7 +248,7 @@ object VelocityNewReduce : VelocityMode("NewReduce") {
         if (shouldLag) {
             if (packet is ClientboundPlayerPositionPacket) {
                 releaseReason = ReleaseReason.FLAGGED
-                return@handler
+                return@sequenceHandler
             }
             if (renderTargetPos != null && renderTarget != null) {
                 renderTargetPos!!.handlePacket(packet, world, renderTarget!!)
@@ -350,6 +360,10 @@ object VelocityNewReduce : VelocityMode("NewReduce") {
             resetRenderState()
             when (releaseReason) {
                 ReleaseReason.LANDING_WITH_TARGET -> {
+                    shouldJump = true
+                    waitTicks(2)
+                    shouldJump = false
+
                     setAttackCount()
                     Debug.notify(
                         translation(
@@ -372,6 +386,10 @@ object VelocityNewReduce : VelocityMode("NewReduce") {
                     )
                 }
                 ReleaseReason.DELAY_END -> {
+                    shouldJump = true
+                    waitTicks(2)
+                    shouldJump = false
+
                     setAttackCount()
                     Debug.notify(
                         translation(
@@ -403,6 +421,20 @@ object VelocityNewReduce : VelocityMode("NewReduce") {
                 }
             }
             releaseReason = null
+        }
+    }
+
+    @Suppress("unused")
+    private val movementInputHandler = handler<MovementInputEvent> { event ->
+        // To be able to alter velocity when receiving knockback, player must be sprinting.
+        if (jumpReset && shouldJump && player.onGround() && player.isSprinting) {
+            if (LocalPlayerFallDamageTracker.isCurrentFallDamage) {
+                shouldJump = false
+                return@handler
+            }
+
+            event.jump = true
+            shouldJump = false
         }
     }
 
